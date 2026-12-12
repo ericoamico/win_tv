@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Web;
 
 namespace WinTv.Services;
@@ -68,6 +69,78 @@ public sealed record XtreamCredentials(string Server, string Username, string Pa
         credentials = new XtreamCredentials(server, user, pass ?? string.Empty);
         return true;
     }
+
+    /// <summary>
+    /// Lê a mensagem enviada pelo provedor, com linhas como "Usuário: ...", "Senha: ..." e "URL: ...",
+    /// ou um link completo. Também aceita só o endereço do servidor (usuário e senha ficam vazios).
+    /// </summary>
+    public static bool TryParseText(string? text, out XtreamCredentials? credentials, out bool serverOnly)
+    {
+        credentials = null;
+        serverOnly = false;
+        if (string.IsNullOrWhiteSpace(text))
+            return false;
+
+        // Link completo com usuário e senha em qualquer parte do texto.
+        foreach (Match m in UrlRegex.Matches(text))
+        {
+            if (TryParse(m.Value, out credentials))
+                return true;
+        }
+        if (!text.Contains('\n') && TryParse(text, out credentials))
+            return true;
+
+        string? server = null, user = null, pass = null;
+        foreach (var rawLine in text.Split('\n'))
+        {
+            var line = rawLine.Trim();
+            var lm = LabelRegex.Match(line);
+            if (!lm.Success)
+                continue;
+            var label = RemoveAccents(lm.Groups["label"].Value).ToLowerInvariant();
+            var value = lm.Groups["value"].Value.Trim().Trim('"', '\'', '`', '*');
+            if (value.Length == 0)
+                continue;
+
+            if (label is "usuario" or "user" or "username" or "login" or "utilizador")
+                user ??= value;
+            else if (label is "senha" or "password" or "pass" or "pwd" or "palavra-passe")
+                pass ??= value;
+            else if (label is "url" or "servidor" or "server" or "dns" or "host" or "portal" or "endereco" or "link")
+                server ??= value;
+        }
+
+        server ??= UrlRegex.Match(text) is { Success: true } um ? um.Value : null;
+        if (server is null && !text.Trim().Any(char.IsWhiteSpace))
+            server = text.Trim();
+        if (server is null)
+            return false;
+
+        if (Uri.TryCreate(server.Contains("://") ? server : "http://" + server, UriKind.Absolute, out var uri) &&
+            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) && uri.Host.Contains('.'))
+        {
+            // Mantém só o endereço do servidor, sem o nome de script ou parâmetros.
+            var path = uri.AbsolutePath.TrimEnd('/');
+            if (path.EndsWith(".php", StringComparison.OrdinalIgnoreCase))
+                path = path[..path.LastIndexOf('/')];
+            var normalized = uri.GetLeftPart(UriPartial.Authority) + path;
+            credentials = new XtreamCredentials(normalized, user ?? string.Empty, pass ?? string.Empty);
+            serverOnly = user is null;
+            return true;
+        }
+        return false;
+    }
+
+    private static readonly Regex UrlRegex = new(@"https?://[^\s""'<>]+", RegexOptions.IgnoreCase);
+
+    private static readonly Regex LabelRegex = new(
+        @"(?<label>usu[aá]rio|username|user|login|utilizador|senha|password|pass|pwd|palavra-passe|url|servidor|server|dns|host|portal|endere[cç]o|link)\s*[:=]\s*(?<value>.+)$",
+        RegexOptions.IgnoreCase);
+
+    private static string RemoveAccents(string s) =>
+        new(s.Normalize(System.Text.NormalizationForm.FormD)
+            .Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
+            .ToArray());
 
     public static string NormalizeServer(string server)
     {

@@ -39,7 +39,7 @@ Na primeira vez, a janela **Configurar lista** abre automaticamente. Depois, ela
    - **Servidor com usuário e senha:** informe o endereço do servidor (por exemplo, `http://servidor.com:8080`), o usuário e a senha. Marque se quer incluir filmes e séries.
    - **Link de lista M3U:** cole o endereço da lista.
    - **Arquivo M3U no computador:** clique em **Procurar** e escolha o arquivo.
-2. Se você tem um link completo, cole-o em **Link completo** e clique em **Preencher**. Links como `http://servidor:8080/get.php?username=USUARIO&password=SENHA&type=m3u_plus` são reconhecidos e os campos são preenchidos.
+2. Para preencher mais rápido, cole em **Link ou mensagem do provedor** a mensagem inteira que você recebeu (com as linhas "Usuário", "Senha" e "URL") ou um link completo como `http://servidor:8080/get.php?username=USUARIO&password=SENHA&type=m3u_plus`, e clique em **Preencher**. Campos como "Código" não são necessários e podem ser ignorados.
 3. Se quiser, informe um endereço de guia de programação. Deixe em branco para usar o guia da própria lista.
 4. Escolha de quanto em quanto tempo a lista e o guia são atualizados.
 5. Clique em **Testar conexão** para conferir os dados e depois em **Salvar**.

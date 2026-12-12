@@ -100,17 +100,36 @@ public partial class SourceWindow : Window
             return;
         }
 
-        if (XtreamCredentials.TryParse(link, out var cred) && cred is not null)
+        var looksLikeM3u = link.Contains(".m3u", StringComparison.OrdinalIgnoreCase) &&
+                           !link.Contains("username=", StringComparison.OrdinalIgnoreCase);
+        if (!looksLikeM3u && XtreamCredentials.TryParseText(link, out var cred, out var serverOnly) && cred is not null)
         {
             KindServer.IsChecked = true;
             ServerBox.Text = cred.Server;
-            UserBox.Text = cred.Username;
-            PasswordBox.Password = cred.Password;
-            PasswordVisibleBox.Text = cred.Password;
-            ShowResult("Servidor, usuário e senha preenchidos a partir do link.");
-            ServerBox.Focus();
+            if (!serverOnly)
+            {
+                UserBox.Text = cred.Username;
+                PasswordBox.Password = cred.Password;
+                PasswordVisibleBox.Text = cred.Password;
+            }
+
+            if (UserBox.Text.Length == 0)
+            {
+                ShowResult("Endereço do servidor preenchido. Agora informe o usuário e a senha.");
+                UserBox.Focus();
+            }
+            else if (Password.Length == 0)
+            {
+                ShowResult("Servidor e usuário preenchidos. Agora informe a senha.");
+                (ShowPasswordCheck.IsChecked == true ? (UIElement)PasswordVisibleBox : PasswordBox).Focus();
+            }
+            else
+            {
+                ShowResult("Servidor, usuário e senha preenchidos. Clique em Testar conexão para conferir.");
+                TestButton.Focus();
+            }
         }
-        else if (Uri.TryCreate(link, UriKind.Absolute, out var uri) &&
+        else if (Uri.TryCreate(link.Trim(), UriKind.Absolute, out var uri) &&
                  (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
         {
             KindUrl.IsChecked = true;

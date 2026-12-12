@@ -5,7 +5,8 @@ namespace WinTv.Services;
 
 public static class Http
 {
-    public const string DefaultUserAgent = "WinTv/1.0 (Windows)";
+    /// <summary>Identificação aceita pela maioria dos servidores IPTV (a mesma usada pelo VLC).</summary>
+    public const string DefaultUserAgent = "VLC/3.0.21 LibVLC/3.0.21";
 
     private static readonly HttpClient Client = CreateClient();
 
