@@ -1,0 +1,144 @@
+<Window x:Class="WinTv.Views.SourceWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Configurar lista"
+        Width="620" SizeToContent="Height" MinHeight="400"
+        ResizeMode="CanResizeWithGrip"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        AutomationProperties.Name="Configurar lista">
+    <Window.Resources>
+        <Style TargetType="TextBox">
+            <Setter Property="Padding" Value="2,3" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+        <Style TargetType="PasswordBox">
+            <Setter Property="Padding" Value="2,3" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+        <Style TargetType="Label">
+            <Setter Property="Padding" Value="0,0,0,2" />
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Opacity" Value="0.8" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+    </Window.Resources>
+
+    <DockPanel Margin="14">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button x:Name="TestButton" Content="_Testar conexão" Padding="12,4" Margin="0,0,8,0" Click="TestButton_Click" />
+            <Button Content="_Salvar" IsDefault="True" Padding="16,4" Margin="0,0,8,0" Click="SaveButton_Click" />
+            <Button Content="Cancelar" IsCancel="True" Padding="12,4" />
+        </StackPanel>
+
+        <TextBlock x:Name="ResultText" DockPanel.Dock="Bottom" TextWrapping="Wrap" Margin="0,8,0,0"
+                   AutomationProperties.LiveSetting="Assertive" />
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel>
+                <GroupBox Header="Como você recebeu sua lista?" Padding="8" Margin="0,0,0,10">
+                    <StackPanel>
+                        <RadioButton x:Name="KindServer" GroupName="Kind" Margin="0,2"
+                                     Content="_Servidor com usuário e senha" Checked="Kind_Checked" />
+                        <RadioButton x:Name="KindUrl" GroupName="Kind" Margin="0,2"
+                                     Content="_Link de lista M3U" Checked="Kind_Checked" />
+                        <RadioButton x:Name="KindFile" GroupName="Kind" Margin="0,2"
+                                     Content="_Arquivo M3U no computador" Checked="Kind_Checked" />
+                    </StackPanel>
+                </GroupBox>
+
+                <GroupBox x:Name="LinkGroup" Header="Preencher a partir de um link" Padding="8" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Cole aqui o link completo recebido do seu provedor. O servidor, o usuário e a senha serão preenchidos automaticamente quando possível." />
+                        <Label Content="Lin_k completo:" Target="{Binding ElementName=FullLinkBox}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="_Preencher" Padding="10,2" Margin="6,0,0,8"
+                                    Click="FillFromLink_Click" />
+                            <TextBox x:Name="FullLinkBox" AutomationProperties.Name="Link completo" />
+                        </DockPanel>
+                    </StackPanel>
+                </GroupBox>
+
+                <GroupBox x:Name="ServerGroup" Header="Dados do servidor" Padding="8" Margin="0,0,0,10">
+                    <StackPanel>
+                        <Label Content="_Endereço do servidor:" Target="{Binding ElementName=ServerBox}" />
+                        <TextBox x:Name="ServerBox" AutomationProperties.Name="Endereço do servidor"
+                                 AutomationProperties.HelpText="Exemplo: http://servidor.com:8080" />
+                        <Label Content="_Usuário:" Target="{Binding ElementName=UserBox}" />
+                        <TextBox x:Name="UserBox" AutomationProperties.Name="Usuário" />
+                        <Label Content="Se_nha:" Target="{Binding ElementName=PasswordBox}" />
+                        <Grid>
+                            <PasswordBox x:Name="PasswordBox" AutomationProperties.Name="Senha" />
+                            <TextBox x:Name="PasswordVisibleBox" Visibility="Collapsed" Margin="0,0,0,4"
+                                     AutomationProperties.Name="Senha" />
+                        </Grid>
+                        <CheckBox x:Name="ShowPasswordCheck" Content="_Mostrar senha" Margin="0,0,0,8"
+                                  Checked="ShowPassword_Changed" Unchecked="ShowPassword_Changed" />
+                        <CheckBox x:Name="IncludeMoviesCheck" Content="Incluir _filmes" Margin="0,2" />
+                        <CheckBox x:Name="IncludeSeriesCheck" Content="Incluir sé_ries" Margin="0,2" />
+                    </StackPanel>
+                </GroupBox>
+
+                <GroupBox x:Name="UrlGroup" Header="Link da lista" Padding="8" Margin="0,0,0,10">
+                    <StackPanel>
+                        <Label Content="Endereço da _lista M3U:" Target="{Binding ElementName=M3uUrlBox}" />
+                        <TextBox x:Name="M3uUrlBox" AutomationProperties.Name="Endereço da lista M3U" />
+                    </StackPanel>
+                </GroupBox>
+
+                <GroupBox x:Name="FileGroup" Header="Arquivo da lista" Padding="8" Margin="0,0,0,10">
+                    <StackPanel>
+                        <Label Content="Arquivo M3_U:" Target="{Binding ElementName=FileBox}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="_Procurar…" Padding="10,2" Margin="6,0,0,8"
+                                    Click="Browse_Click" />
+                            <TextBox x:Name="FileBox" AutomationProperties.Name="Arquivo M3U" />
+                        </DockPanel>
+                    </StackPanel>
+                </GroupBox>
+
+                <GroupBox Header="Guia de programação" Padding="8" Margin="0,0,0,10">
+                    <StackPanel>
+                        <Label Content="Endereço do _guia (opcional):" Target="{Binding ElementName=EpgBox}" />
+                        <TextBox x:Name="EpgBox" AutomationProperties.Name="Endereço do guia de programação, opcional" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Deixe em branco para usar o guia informado pela própria lista ou pelo servidor. Aceita arquivos XMLTV, inclusive compactados (.gz)." />
+                    </StackPanel>
+                </GroupBox>
+
+                <GroupBox Header="Atualização automática" Padding="8" Margin="0,0,0,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Label Content="Atualizar a l_ista de canais:" Target="{Binding ElementName=PlaylistIntervalCombo}"
+                               VerticalAlignment="Center" Margin="0,0,10,6" />
+                        <ComboBox x:Name="PlaylistIntervalCombo" Grid.Column="1" Margin="0,0,0,6"
+                                  AutomationProperties.Name="Atualizar a lista de canais" />
+                        <Label Grid.Row="1" Content="Atualizar o guia de pr_ogramação:" Target="{Binding ElementName=EpgIntervalCombo}"
+                               VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <ComboBox x:Name="EpgIntervalCombo" Grid.Row="1" Grid.Column="1"
+                                  AutomationProperties.Name="Atualizar o guia de programação" />
+                    </Grid>
+                </GroupBox>
+
+                <Expander Header="Opções a_vançadas" Margin="0,0,0,4">
+                    <StackPanel Margin="8">
+                        <Label Content="Identificação do navegador (User-Agent):" Target="{Binding ElementName=UserAgentBox}" />
+                        <TextBox x:Name="UserAgentBox" AutomationProperties.Name="Identificação do navegador, User-Agent" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Altere somente se o seu provedor pedir. Deixe em branco para usar o padrão." />
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

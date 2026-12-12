@@ -1,0 +1,327 @@
+<Window x:Class="WinTv.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:WinTv"
+        xmlns:vm="clr-namespace:WinTv.ViewModels"
+        xmlns:vlc="clr-namespace:LibVLCSharp.WPF;assembly=LibVLCSharp.WPF"
+        Title="Win TV"
+        Icon="/Assets/app.ico"
+        Width="1280" Height="760" MinWidth="900" MinHeight="560"
+        AllowDrop="True"
+        AutomationProperties.Name="Win TV">
+
+    <DockPanel x:Name="RootPanel">
+        <Menu x:Name="MainMenu" DockPanel.Dock="Top" AutomationProperties.Name="Menu principal">
+            <MenuItem Header="_Arquivo">
+                <MenuItem Command="local:AppCommands.ConfigureSource" />
+                <MenuItem Command="local:AppCommands.OpenFile" />
+                <Separator />
+                <MenuItem Command="local:AppCommands.RefreshPlaylist" />
+                <MenuItem Command="local:AppCommands.RefreshEpg" />
+                <Separator />
+                <MenuItem Command="local:AppCommands.Exit" InputGestureText="Alt+F4" />
+            </MenuItem>
+            <MenuItem Header="_Reprodução">
+                <MenuItem Command="local:AppCommands.PlaySelected" InputGestureText="Enter" />
+                <MenuItem Command="local:AppCommands.TogglePause" />
+                <MenuItem Command="local:AppCommands.Stop" />
+                <Separator />
+                <MenuItem Command="local:AppCommands.PreviousChannel" />
+                <MenuItem Command="local:AppCommands.NextChannel" />
+                <Separator />
+                <MenuItem Command="local:AppCommands.ToggleMute" />
+                <MenuItem Command="local:AppCommands.VolumeUp" />
+                <MenuItem Command="local:AppCommands.VolumeDown" />
+                <Separator />
+                <MenuItem Command="local:AppCommands.ToggleFullScreen" />
+                <MenuItem Command="local:AppCommands.WhatsOn" />
+            </MenuItem>
+            <MenuItem Header="_Exibir">
+                <MenuItem Command="local:AppCommands.FocusSearch" />
+                <MenuItem Command="local:AppCommands.FocusCategories" />
+                <MenuItem Command="local:AppCommands.FocusChannels" />
+                <MenuItem Command="local:AppCommands.FocusGuide" />
+                <MenuItem Command="local:AppCommands.FocusPlayer" />
+            </MenuItem>
+            <MenuItem Header="Aj_uda">
+                <MenuItem Command="local:AppCommands.Shortcuts" />
+                <MenuItem Command="local:AppCommands.About" />
+            </MenuItem>
+        </Menu>
+
+        <StatusBar x:Name="StatusArea" DockPanel.Dock="Bottom" AutomationProperties.Name="Barra de status">
+            <StatusBar.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <DockPanel LastChildFill="True" />
+                </ItemsPanelTemplate>
+            </StatusBar.ItemsPanel>
+            <StatusBarItem DockPanel.Dock="Right">
+                <TextBlock Text="{Binding UpdateInfo}" Margin="8,0,4,0" />
+            </StatusBarItem>
+            <StatusBarItem DockPanel.Dock="Right"
+                           Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}">
+                <ProgressBar IsIndeterminate="{Binding IsBusy}" Width="100" Height="12"
+                             AutomationProperties.Name="Atualizando" />
+            </StatusBarItem>
+            <StatusBarItem>
+                <TextBlock x:Name="StatusText"
+                           Text="{Binding StatusMessage}"
+                           TextTrimming="CharacterEllipsis" />
+            </StatusBarItem>
+        </StatusBar>
+
+        <Grid x:Name="ContentGrid" Margin="6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="CategoriesColumn" Width="270" MinWidth="150" />
+                <ColumnDefinition x:Name="Splitter1Column" Width="6" />
+                <ColumnDefinition x:Name="ChannelsColumn" Width="330" MinWidth="200" />
+                <ColumnDefinition x:Name="Splitter2Column" Width="6" />
+                <ColumnDefinition Width="*" MinWidth="320" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Categorias -->
+            <DockPanel x:Name="CategoriesPanel" Grid.Column="0">
+                <Label DockPanel.Dock="Top" Content="_Categorias" Target="{Binding ElementName=CategoryTree}"
+                       Style="{StaticResource SectionHeader}" />
+                <TreeView x:Name="CategoryTree"
+                          ItemsSource="{Binding Categories}"
+                          AutomationProperties.Name="Categorias"
+                          AutomationProperties.HelpText="Use as setas para navegar. Seta para a direita abre uma categoria. Enter vai para a lista de canais."
+                          VirtualizingPanel.IsVirtualizing="True"
+                          VirtualizingPanel.VirtualizationMode="Recycling"
+                          SelectedItemChanged="CategoryTree_SelectedItemChanged"
+                          KeyDown="CategoryTree_KeyDown">
+                    <TreeView.ItemContainerStyle>
+                        <Style TargetType="TreeViewItem">
+                            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                            <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+                            <Setter Property="Padding" Value="2,3" />
+                        </Style>
+                    </TreeView.ItemContainerStyle>
+                    <TreeView.ItemTemplate>
+                        <HierarchicalDataTemplate DataType="{x:Type vm:CategoryNode}" ItemsSource="{Binding Children}">
+                            <TextBlock Text="{Binding Display}" />
+                        </HierarchicalDataTemplate>
+                    </TreeView.ItemTemplate>
+                </TreeView>
+            </DockPanel>
+
+            <GridSplitter x:Name="Splitter1" Grid.Column="1" Width="6" HorizontalAlignment="Stretch"
+                          ResizeBehavior="PreviousAndNext" Focusable="False" Background="Transparent" />
+
+            <!-- Canais -->
+            <DockPanel x:Name="ChannelsPanel" Grid.Column="2">
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Label Content="_Buscar:" Target="{Binding ElementName=SearchBox}" VerticalAlignment="Center" />
+                    <TextBox x:Name="SearchBox" Grid.Column="1" VerticalContentAlignment="Center" Padding="2,3"
+                             Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Buscar canal"
+                             AutomationProperties.HelpText="Digite parte do nome. Os resultados aparecem na lista de canais. Seta para baixo vai para os resultados."
+                             PreviewKeyDown="SearchBox_PreviewKeyDown" />
+                </Grid>
+
+                <DockPanel DockPanel.Dock="Top">
+                    <Button x:Name="BackButton" DockPanel.Dock="Right" Content="_Voltar"
+                            Padding="10,2" Margin="4,0,0,0"
+                            AutomationProperties.Name="Voltar para a lista de séries"
+                            Visibility="{Binding IsShowingEpisodes, Converter={StaticResource BoolToVisibility}}"
+                            Click="BackButton_Click" />
+                    <Label x:Name="ChannelListLabel" Target="{Binding ElementName=ChannelList}"
+                           Style="{StaticResource SectionHeader}">
+                        <TextBlock Text="{Binding ChannelListTitle}" TextTrimming="CharacterEllipsis" />
+                    </Label>
+                </DockPanel>
+
+                <Grid>
+                    <ListBox x:Name="ChannelList"
+                             ItemsSource="{Binding Channels}"
+                             SelectedItem="{Binding SelectedChannel, Mode=TwoWay}"
+                             AutomationProperties.Name="{Binding ChannelListTitle, StringFormat='Canais: {0}'}"
+                             AutomationProperties.HelpText="Enter para assistir. Em séries, Enter mostra os episódios e Backspace volta."
+                             VirtualizingPanel.IsVirtualizing="True"
+                             VirtualizingPanel.VirtualizationMode="Recycling"
+                             VirtualizingPanel.ScrollUnit="Item"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             HorizontalContentAlignment="Stretch"
+                             MouseDoubleClick="ChannelList_MouseDoubleClick"
+                             KeyDown="ChannelList_KeyDown">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+                                <Setter Property="Padding" Value="4,3" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:ChannelItem}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="40" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Image Width="32" Height="32" Stretch="Uniform" VerticalAlignment="Center"
+                                           Source="{Binding Channel.LogoUrl, Converter={StaticResource Logo}}"
+                                           AutomationProperties.Name="" Focusable="False" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock x:Name="NameText" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Subtitle}" Opacity="0.75" FontSize="11"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Visibility="{Binding HasSubtitle, Converter={StaticResource BoolToVisibility}}" />
+                                    </StackPanel>
+                                </Grid>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                                        <Setter TargetName="NameText" Property="FontWeight" Value="Bold" />
+                                        <Setter TargetName="NameText" Property="Text" Value="{Binding Name, StringFormat='▶ {0}'}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="16"
+                                Visibility="{Binding IsChannelListEmpty, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{Binding EmptyListMessage}" TextWrapping="Wrap" TextAlignment="Center"
+                                   MaxWidth="260" />
+                        <Button Content="_Configurar lista" Command="local:AppCommands.ConfigureSource"
+                                Margin="0,12,0,0" Padding="12,4" HorizontalAlignment="Center"
+                                Visibility="{Binding HasSource, Converter={StaticResource InverseBoolToVisibility}}" />
+                    </StackPanel>
+                </Grid>
+            </DockPanel>
+
+            <GridSplitter x:Name="Splitter2" Grid.Column="3" Width="6" HorizontalAlignment="Stretch"
+                          ResizeBehavior="PreviousAndNext" Focusable="False" Background="Transparent" />
+
+            <!-- Player e guia -->
+            <Grid x:Name="PlayerArea" Grid.Column="4">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" MinHeight="180" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition x:Name="GuideSplitterRow" Height="6" />
+                    <RowDefinition x:Name="GuideRow" Height="230" MinHeight="120" />
+                </Grid.RowDefinitions>
+
+                <!-- Região lida automaticamente pelo leitor de tela, presente mesmo em tela cheia. -->
+                <TextBlock x:Name="Announcer" Grid.Row="0" Text="{Binding StatusMessage}"
+                           Height="1" Opacity="0" IsHitTestVisible="False" VerticalAlignment="Top"
+                           AutomationProperties.LiveSetting="Polite"
+                           AutomationProperties.Name="{Binding StatusMessage}" />
+
+                <Border x:Name="VideoHost" Background="Black">
+                    <vlc:VideoView x:Name="VideoView" Background="Black"
+                                   AutomationProperties.Name="Vídeo">
+                        <Grid Background="#01000000" MouseLeftButtonDown="VideoOverlay_MouseLeftButtonDown">
+                            <TextBlock Text="Escolha um canal na lista e pressione Enter para assistir."
+                                       Foreground="#DDFFFFFF" FontSize="16" TextWrapping="Wrap" TextAlignment="Center"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24"
+                                       Visibility="{Binding HasNowPlaying, Converter={StaticResource InverseBoolToVisibility}}" />
+                        </Grid>
+                    </vlc:VideoView>
+                </Border>
+
+                <StackPanel x:Name="NowPlayingPanel" Grid.Row="1" Margin="0,6,0,0">
+                    <TextBlock Text="{Binding NowPlayingTitle}" FontSize="16" FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding NowProgramText}" TextTrimming="CharacterEllipsis" />
+                    <ProgressBar Height="5" Margin="0,3" Maximum="100" Value="{Binding ProgramProgress, Mode=OneWay}"
+                                 AutomationProperties.Name="Andamento do programa atual"
+                                 Visibility="{Binding HasProgramProgress, Converter={StaticResource BoolToVisibility}}" />
+                    <TextBlock Text="{Binding NextProgramText}" Opacity="0.8" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+                <WrapPanel x:Name="ControlsPanel" Grid.Row="2" Margin="0,6,0,0"
+                           AutomationProperties.Name="Controles do player">
+                    <Button x:Name="PrevButton" Content="◀◀ Anterior" Style="{StaticResource ControlButton}"
+                            Command="local:AppCommands.PreviousChannel"
+                            AutomationProperties.Name="Canal anterior" ToolTip="Canal anterior (Ctrl+Page Up)" />
+                    <Button Content="{Binding PauseButtonText}" Style="{StaticResource ControlButton}"
+                            Command="local:AppCommands.TogglePause"
+                            AutomationProperties.Name="{Binding PauseButtonText}" ToolTip="Pausar ou continuar (Ctrl+P)" />
+                    <Button Content="Parar" Style="{StaticResource ControlButton}"
+                            Command="local:AppCommands.Stop" ToolTip="Parar (Ctrl+S)" />
+                    <Button Content="Próximo ▶▶" Style="{StaticResource ControlButton}"
+                            Command="local:AppCommands.NextChannel"
+                            AutomationProperties.Name="Próximo canal" ToolTip="Próximo canal (Ctrl+Page Down)" />
+                    <Button Content="{Binding MuteButtonText}" Style="{StaticResource ControlButton}"
+                            Command="local:AppCommands.ToggleMute"
+                            AutomationProperties.Name="{Binding MuteButtonText}" ToolTip="Sem som (Ctrl+M)" />
+                    <StackPanel Orientation="Horizontal" Margin="4,0,10,0" VerticalAlignment="Center">
+                        <Label Content="_Volume:" Target="{Binding ElementName=VolumeSlider}" Padding="0,0,4,0"
+                               VerticalAlignment="Center" />
+                        <Slider x:Name="VolumeSlider" Width="120" Minimum="0" Maximum="100"
+                                SmallChange="5" LargeChange="10" IsSnapToTickEnabled="False"
+                                VerticalAlignment="Center"
+                                Value="{Binding Volume, Mode=TwoWay}"
+                                AutomationProperties.Name="Volume" />
+                        <TextBlock Text="{Binding VolumeText}" Width="40" Margin="6,0,0,0" VerticalAlignment="Center"
+                                   AutomationProperties.Name="" />
+                    </StackPanel>
+                    <Button Content="Tela cheia" Style="{StaticResource ControlButton}"
+                            Command="local:AppCommands.ToggleFullScreen" ToolTip="Tela cheia (F11)" />
+                </WrapPanel>
+
+                <GridSplitter x:Name="GuideSplitter" Grid.Row="3" Height="6" HorizontalAlignment="Stretch"
+                              ResizeBehavior="PreviousAndNext" ResizeDirection="Rows"
+                              Focusable="False" Background="Transparent" />
+
+                <DockPanel x:Name="GuidePanel" Grid.Row="4">
+                    <Label DockPanel.Dock="Top" Target="{Binding ElementName=GuideList}"
+                           Style="{StaticResource SectionHeader}">
+                        <TextBlock Text="{Binding GuideTitle}" TextTrimming="CharacterEllipsis" />
+                    </Label>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" MinWidth="160" />
+                            <ColumnDefinition Width="6" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <ListBox x:Name="GuideList"
+                                 ItemsSource="{Binding Guide}"
+                                 SelectedItem="{Binding SelectedProgram, Mode=TwoWay}"
+                                 AutomationProperties.Name="{Binding GuideTitle}"
+                                 VirtualizingPanel.IsVirtualizing="True"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 Visibility="{Binding HasGuide, Converter={StaticResource BoolToVisibility}}">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:ProgramItem}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock x:Name="DayText" Text="{Binding DayHeader}" Width="72" Opacity="0.8" />
+                                        <TextBlock Text="{Binding TimeRange}" Width="96" />
+                                        <TextBlock x:Name="TitleText" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsOnAir}" Value="True">
+                                            <Setter TargetName="TitleText" Property="FontWeight" Value="Bold" />
+                                            <Setter TargetName="DayText" Property="Text" Value="No ar" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <TextBlock Text="{Binding GuideEmptyMessage}" TextWrapping="Wrap" Margin="4"
+                                   Visibility="{Binding HasGuide, Converter={StaticResource InverseBoolToVisibility}}" />
+
+                        <TextBox Grid.Column="2" IsReadOnly="True" TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto" BorderThickness="1" Padding="4"
+                                 Text="{Binding SelectedProgramDetails, Mode=OneWay}"
+                                 AutomationProperties.Name="Detalhes do programa"
+                                 Visibility="{Binding HasGuide, Converter={StaticResource BoolToVisibility}}" />
+                    </Grid>
+                </DockPanel>
+            </Grid>
+        </Grid>
+    </DockPanel>
+</Window>

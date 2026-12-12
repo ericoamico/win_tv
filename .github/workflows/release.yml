@@ -1,0 +1,55 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Definir versão
+        id: version
+        shell: pwsh
+        run: echo "value=1.0.${{ github.run_number }}" >> $env:GITHUB_OUTPUT
+
+      - name: Publicar
+        shell: pwsh
+        run: >
+          dotnet publish src/WinTv/WinTv.csproj
+          -c Release
+          -r win-x64
+          --self-contained true
+          -p:Version=${{ steps.version.outputs.value }}
+          -o publish/win-tv
+
+      - name: Compactar
+        shell: pwsh
+        run: Compress-Archive -Path publish/win-tv -DestinationPath win-tv.zip -CompressionLevel Optimal
+
+      - name: Criar release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "v${{ steps.version.outputs.value }}" win-tv.zip
+          --target "${{ github.sha }}"
+          --title "win-tv ${{ steps.version.outputs.value }}"
+          --generate-notes
+          --latest
