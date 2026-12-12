@@ -89,6 +89,15 @@ public static class PlaylistLoader
             }
         }
 
+        if (firstError is HttpRequestException { HttpRequestError: HttpRequestError.NameResolutionError } &&
+            Uri.TryCreate(XtreamCredentials.NormalizeServer(source.ServerUrl), UriKind.Absolute, out var uri))
+        {
+            throw new UserFacingException(
+                $"O endereço {uri.Host} não foi encontrado na internet. Confira se ele foi digitado corretamente. " +
+                "Se estiver certo, o endereço pode ter mudado ou estar fora do ar: peça ao seu provedor o endereço atualizado.",
+                firstError);
+        }
+
         throw firstError ?? new UserFacingException("Não foi possível conectar ao servidor.");
     }
 
