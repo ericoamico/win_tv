@@ -69,6 +69,9 @@ public static class AppCommands
     public static readonly RoutedUICommand Shortcuts =
         Make("_Atalhos de teclado", nameof(Shortcuts), new KeyGesture(Key.F1));
 
+    public static readonly RoutedUICommand OpenDataFolder =
+        Make("Abrir pasta de _configurações e registro", nameof(OpenDataFolder));
+
     public static readonly RoutedUICommand About = Make("_Sobre o Win TV", nameof(About));
 
     /// <summary>Comandos cujos atalhos funcionam em qualquer parte da janela.</summary>

@@ -121,6 +121,11 @@ public partial class MainWindow : Window
         Bind(AppCommands.FocusPlayer, () => { if (_isFullScreen) ToggleFullScreen(); PrevButton.Focus(); });
         Bind(AppCommands.Shortcuts, () => new ShortcutsWindow { Owner = this }.ShowDialog());
         Bind(AppCommands.About, ShowAbout);
+        Bind(AppCommands.OpenDataFolder, () =>
+        {
+            Directory.CreateDirectory(Log.Folder);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{Log.Folder}\"") { UseShellExecute = true });
+        });
     }
 
     private void Bind(RoutedCommand command, Action execute, Func<bool>? canExecute = null)

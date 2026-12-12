@@ -43,7 +43,9 @@ public static class PlaylistLoader
             var client = new XtreamClient(server, source.Username, password, source.UserAgent);
             try
             {
+                Log.Info($"Conectando ao servidor {server}");
                 var p = await client.LoadAsync(source.IncludeMovies, source.IncludeSeries, ct).ConfigureAwait(false);
+                Log.Info($"Servidor {server} respondeu com {p.Channels.Count} itens");
                 return new Playlist { Channels = p.Channels, EpgUrl = p.EpgUrl, ResolvedServer = client.Server };
             }
             catch (AccountException)
@@ -56,6 +58,9 @@ public static class PlaylistLoader
             }
             catch (Exception ex)
             {
+                Log.Error($"Falha ao conectar em {server}", ex);
+                if (ex is HttpRequestException { HttpRequestError: HttpRequestError.NameResolutionError })
+                    await Log.DiagnoseHostAsync(server).ConfigureAwait(false);
                 firstError ??= ex;
                 // Nome inexistente: nenhuma variação do mesmo endereço vai funcionar.
                 if (ex is HttpRequestException { HttpRequestError: HttpRequestError.NameResolutionError })
@@ -83,9 +88,10 @@ public static class PlaylistLoader
             {
                 throw;
             }
-            catch
+            catch (Exception ex)
             {
                 // Mantém o primeiro erro, que é o mais útil para o usuário.
+                Log.Error($"Falha ao baixar a lista M3U de {server}", ex);
             }
         }
 

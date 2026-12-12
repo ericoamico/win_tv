@@ -461,6 +461,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
+            Log.Error("Carregar lista", ex);
             var msg = ErrorMessages.From(ex, firstLoad ? "Não foi possível carregar a lista" : "Não foi possível atualizar a lista");
             SetStatus(msg, announce: true);
             if (userInitiated || firstLoad)
@@ -684,6 +685,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
+            Log.Error("Carregar guia de programação", ex);
             var msg = ErrorMessages.From(ex, "Não foi possível carregar o guia de programação");
             SetStatus(msg, announce: userInitiated);
         }
@@ -952,6 +954,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 SetStatus(item.Channel.IsLive ? $"A transmissão de {item.Name} foi encerrada." : "Reprodução concluída.", announce: true);
                 break;
             case PlaybackState.Error:
+                Log.Info($"Erro de reprodução em {item!.Channel.StreamUrl}");
                 if (item!.Channel.IsLive && TryScheduleReconnect())
                     break;
                 SetStatus($"Não foi possível reproduzir {item.Name}. O canal pode estar fora do ar ou indisponível no momento.", announce: true);

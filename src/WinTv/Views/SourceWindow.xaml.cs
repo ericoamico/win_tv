@@ -252,6 +252,7 @@ public partial class SourceWindow : Window
         }
         catch (Exception ex)
         {
+            Log.Error("Testar conexão", ex);
             ShowResult(ErrorMessages.From(ex, "Falha na conexão"));
         }
         finally

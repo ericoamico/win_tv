@@ -92,6 +92,8 @@ Para atualizar na hora, use **Arquivo > Atualizar lista** (F5) ou **Arquivo > At
 
 As configurações ficam em `%AppData%\WinTv\settings.json`. A senha é protegida com a sua conta do Windows e não fica gravada em texto puro.
 
+Na mesma pasta fica o arquivo `registro.txt`, com detalhes técnicos de falhas de conexão que ajudam a resolver problemas. Usuários e senhas não são gravados nele. Para abrir a pasta, use **Ajuda > Abrir pasta de configurações e registro**.
+
 ## Problemas comuns
 
 - **"Usuário ou senha incorretos":** confira os dados com o seu provedor. Lembre-se de que maiúsculas e minúsculas fazem diferença.

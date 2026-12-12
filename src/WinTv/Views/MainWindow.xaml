@@ -45,6 +45,7 @@
             </MenuItem>
             <MenuItem Header="Aj_uda">
                 <MenuItem Command="local:AppCommands.Shortcuts" />
+                <MenuItem Command="local:AppCommands.OpenDataFolder" />
                 <MenuItem Command="local:AppCommands.About" />
             </MenuItem>
         </Menu>
