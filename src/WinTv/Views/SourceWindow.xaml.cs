@@ -163,11 +163,11 @@ public partial class SourceWindow : Window
         var source = _original.Source.Clone();
         source.Kind = kind;
         source.ServerUrl = XtreamCredentials.NormalizeServer(ServerBox.Text);
-        source.Username = UserBox.Text.Trim();
-        source.ProtectedPassword = SettingsService.Protect(Password.Trim());
-        source.M3uUrl = M3uUrlBox.Text.Trim();
+        source.Username = XtreamCredentials.Clean(UserBox.Text);
+        source.ProtectedPassword = SettingsService.Protect(XtreamCredentials.Clean(Password));
+        source.M3uUrl = XtreamCredentials.Clean(M3uUrlBox.Text);
         source.M3uFilePath = FileBox.Text.Trim();
-        source.EpgUrl = EpgBox.Text.Trim();
+        source.EpgUrl = XtreamCredentials.Clean(EpgBox.Text);
         source.UserAgent = UserAgentBox.Text.Trim();
         source.IncludeMovies = IncludeMoviesCheck.IsChecked == true;
         source.IncludeSeries = IncludeSeriesCheck.IsChecked == true;

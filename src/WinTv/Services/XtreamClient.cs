@@ -15,8 +15,8 @@ public sealed class XtreamClient
     public XtreamClient(string server, string user, string pass, string? userAgent)
     {
         _server = XtreamCredentials.NormalizeServer(server);
-        _user = user.Trim();
-        _pass = pass;
+        _user = XtreamCredentials.Clean(user);
+        _pass = XtreamCredentials.Clean(pass);
         _userAgent = userAgent;
     }
 

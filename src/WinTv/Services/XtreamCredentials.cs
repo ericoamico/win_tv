@@ -78,6 +78,7 @@ public sealed record XtreamCredentials(string Server, string Username, string Pa
     {
         credentials = null;
         serverOnly = false;
+        text = Clean(text);
         if (string.IsNullOrWhiteSpace(text))
             return false;
 
@@ -142,9 +143,28 @@ public sealed record XtreamCredentials(string Server, string Username, string Pa
             .Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
             .ToArray());
 
+    /// <summary>
+    /// Remove caracteres invisíveis que vêm junto ao copiar textos de aplicativos de mensagem
+    /// (marcas de direção, espaços de largura zero, espaços não separáveis).
+    /// </summary>
+    public static string Clean(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return string.Empty;
+        var sb = new System.Text.StringBuilder(text.Length);
+        foreach (var c in text)
+        {
+            var cat = System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c);
+            if (cat == System.Globalization.UnicodeCategory.Format || (char.IsControl(c) && c != '\n'))
+                continue;
+            sb.Append(c is '\u00A0' or '\u2007' or '\u202F' ? ' ' : c);
+        }
+        return sb.ToString().Trim();
+    }
+
     public static string NormalizeServer(string server)
     {
-        server = server.Trim().TrimEnd('/');
+        server = Clean(server).TrimEnd('/');
         if (server.Length > 0 && !server.Contains("://"))
             server = "http://" + server;
         return server;
