@@ -18,7 +18,7 @@ public static class Http
             AllowAutoRedirect = true,
             MaxAutomaticRedirections = 10,
             PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-            ConnectTimeout = TimeSpan.FromSeconds(20),
+            ConnectTimeout = TimeSpan.FromSeconds(12),
         };
         return new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(5) };
     }

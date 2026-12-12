@@ -20,6 +20,11 @@ public sealed class XtreamClient
         _userAgent = userAgent;
     }
 
+    public string Server => _server;
+
+    /// <summary>Lista M3U completa do servidor, usada quando a API não está disponível.</summary>
+    public string M3uUrl => $"{_server}/get.php?username={Esc(_user)}&password={Esc(_pass)}&type=m3u_plus&output=ts";
+
     public string EpgUrl => $"{_server}/xmltv.php?username={Esc(_user)}&password={Esc(_pass)}";
 
     public async Task<Playlist> LoadAsync(bool includeMovies, bool includeSeries, CancellationToken ct)
@@ -185,12 +190,12 @@ public sealed class XtreamClient
                 !doc.RootElement.TryGetProperty("user_info", out var info) ||
                 info.ValueKind != JsonValueKind.Object)
             {
-                throw new UserFacingException("Usuário ou senha incorretos.");
+                throw new AccountException("Usuário ou senha incorretos.");
             }
 
             var auth = Str(info, "auth");
             if (auth is "0" or "false")
-                throw new UserFacingException("Usuário ou senha incorretos.");
+                throw new AccountException("Usuário ou senha incorretos.");
 
             var status = Str(info, "status");
             if (status is not null && !status.Equals("Active", StringComparison.OrdinalIgnoreCase))
@@ -202,7 +207,7 @@ public sealed class XtreamClient
                     "disabled" => "Esta conta está desativada. Entre em contato com o seu provedor.",
                     _ => "A conta não está ativa. Entre em contato com o seu provedor.",
                 };
-                throw new UserFacingException(msg);
+                throw new AccountException(msg);
             }
         }
     }

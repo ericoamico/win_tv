@@ -433,6 +433,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (ct.IsCancellationRequested)
                 return;
 
+            if (playlist.ResolvedServer is { } resolved && Settings.Source.Kind == SourceKind.Server &&
+                !string.Equals(resolved, Settings.Source.ServerUrl, StringComparison.OrdinalIgnoreCase))
+            {
+                Settings.Source.ServerUrl = resolved;
+                SettingsService.Save(Settings);
+            }
+
             ApplyPlaylist(playlist, roots, restoreLastSession);
             _lastPlaylistUpdate = DateTime.Now;
             UpdateUpdateInfo();

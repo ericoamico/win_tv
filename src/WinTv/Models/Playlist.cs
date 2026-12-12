@@ -6,4 +6,7 @@ public sealed class Playlist
 
     /// <summary>Endereço do guia de programação informado pela própria lista, quando houver.</summary>
     public string? EpgUrl { get; init; }
+
+    /// <summary>Endereço do servidor que respondeu (pode ter porta ou protocolo diferentes do digitado).</summary>
+    public string? ResolvedServer { get; init; }
 }

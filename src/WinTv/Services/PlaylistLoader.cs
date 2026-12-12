@@ -9,10 +9,7 @@ public static class PlaylistLoader
         switch (source.Kind)
         {
             case SourceKind.Server:
-            {
-                var client = CreateXtreamClient(source);
-                return await client.LoadAsync(source.IncludeMovies, source.IncludeSeries, ct).ConfigureAwait(false);
-            }
+                return await LoadServerAsync(source, ct).ConfigureAwait(false);
             case SourceKind.M3uUrl:
             {
                 await using var stream = await Http.OpenAsync(source.M3uUrl.Trim(), source.UserAgent, ct).ConfigureAwait(false);
@@ -29,6 +26,90 @@ public static class PlaylistLoader
             default:
                 throw new UserFacingException("Nenhuma lista foi configurada.");
         }
+    }
+
+    /// <summary>
+    /// Conecta ao servidor tentando, se preciso, a porta 8080 e o outro protocolo (http/https).
+    /// Se a API do servidor não responder, tenta a lista M3U completa do mesmo servidor.
+    /// </summary>
+    private static async Task<Playlist> LoadServerAsync(SourceSettings source, CancellationToken ct)
+    {
+        var password = SettingsService.Unprotect(source.ProtectedPassword);
+        Exception? firstError = null;
+
+        foreach (var server in ServerCandidates(source.ServerUrl))
+        {
+            ct.ThrowIfCancellationRequested();
+            var client = new XtreamClient(server, source.Username, password, source.UserAgent);
+            try
+            {
+                var p = await client.LoadAsync(source.IncludeMovies, source.IncludeSeries, ct).ConfigureAwait(false);
+                return new Playlist { Channels = p.Channels, EpgUrl = p.EpgUrl, ResolvedServer = client.Server };
+            }
+            catch (AccountException)
+            {
+                throw;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                firstError ??= ex;
+                // Nome inexistente: nenhuma variação do mesmo endereço vai funcionar.
+                if (ex is HttpRequestException { HttpRequestError: HttpRequestError.NameResolutionError })
+                    break;
+                // Nada respondeu neste endereço e porta: não adianta pedir a lista M3U a ele.
+                if (IsUnreachable(ex))
+                    continue;
+            }
+
+            try
+            {
+                await using var stream = await Http.OpenAsync(client.M3uUrl, source.UserAgent, ct).ConfigureAwait(false);
+                var m3u = await M3uParser.ParseAsync(stream, ct).ConfigureAwait(false);
+                if (m3u.Channels.Count > 0)
+                {
+                    return new Playlist
+                    {
+                        Channels = m3u.Channels,
+                        EpgUrl = m3u.EpgUrl ?? client.EpgUrl,
+                        ResolvedServer = client.Server,
+                    };
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch
+            {
+                // Mantém o primeiro erro, que é o mais útil para o usuário.
+            }
+        }
+
+        throw firstError ?? new UserFacingException("Não foi possível conectar ao servidor.");
+    }
+
+    private static bool IsUnreachable(Exception ex) =>
+        ex is TaskCanceledException or TimeoutException ||
+        ex is HttpRequestException { StatusCode: null, HttpRequestError: HttpRequestError.ConnectionError or HttpRequestError.SecureConnectionError };
+
+    /// <summary>O endereço digitado e variações comuns: porta 8080 e o outro protocolo.</summary>
+    public static IReadOnlyList<string> ServerCandidates(string server)
+    {
+        var normalized = XtreamCredentials.NormalizeServer(server);
+        var list = new List<string> { normalized };
+        if (Uri.TryCreate(normalized, UriKind.Absolute, out var uri))
+        {
+            var path = uri.AbsolutePath.TrimEnd('/');
+            if (uri.IsDefaultPort)
+                list.Add($"{uri.Scheme}://{uri.Host}:8080{path}");
+            var other = uri.Scheme == Uri.UriSchemeHttp ? Uri.UriSchemeHttps : Uri.UriSchemeHttp;
+            list.Add(uri.IsDefaultPort ? $"{other}://{uri.Host}{path}" : $"{other}://{uri.Host}:{uri.Port}{path}");
+        }
+        return list.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     public static XtreamClient CreateXtreamClient(SourceSettings source) =>

@@ -164,7 +164,7 @@ public partial class SourceWindow : Window
         source.Kind = kind;
         source.ServerUrl = XtreamCredentials.NormalizeServer(ServerBox.Text);
         source.Username = UserBox.Text.Trim();
-        source.ProtectedPassword = SettingsService.Protect(Password);
+        source.ProtectedPassword = SettingsService.Protect(Password.Trim());
         source.M3uUrl = M3uUrlBox.Text.Trim();
         source.M3uFilePath = FileBox.Text.Trim();
         source.EpgUrl = EpgBox.Text.Trim();
@@ -234,9 +234,16 @@ public partial class SourceWindow : Window
         {
             var playlist = await Task.Run(() => PlaylistLoader.LoadAsync(settings.Source, cts.Token));
             var count = playlist.Channels.Count;
-            ShowResult(count == 0
+            var where = string.Empty;
+            if (playlist.ResolvedServer is { } resolved &&
+                !string.Equals(resolved, settings.Source.ServerUrl, StringComparison.OrdinalIgnoreCase))
+            {
+                ServerBox.Text = resolved;
+                where = $" O servidor respondeu em {resolved}, e o endereço foi corrigido.";
+            }
+            ShowResult((count == 0
                 ? "Conexão bem-sucedida, mas a lista está vazia."
-                : $"Conexão bem-sucedida: {count:N0} itens encontrados.");
+                : $"Conexão bem-sucedida: {count:N0} itens encontrados.") + where);
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
