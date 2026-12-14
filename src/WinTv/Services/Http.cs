@@ -5,8 +5,10 @@ namespace WinTv.Services;
 
 public static class Http
 {
-    /// <summary>Identificação aceita pela maioria dos servidores IPTV (a mesma usada pelo VLC).</summary>
-    public const string DefaultUserAgent = "VLC/3.0.21 LibVLC/3.0.21";
+    /// <summary>Identificação padrão dos aplicativos IPTV para Android, aceita pela maioria dos servidores.</summary>
+    public const string DefaultUserAgent = "okhttp/4.12.0";
+
+    private const int MaxRedirects = 10;
 
     private static readonly HttpClient Client = CreateClient();
 
@@ -15,8 +17,7 @@ public static class Http
         var handler = new SocketsHttpHandler
         {
             AutomaticDecompression = DecompressionMethods.All,
-            AllowAutoRedirect = true,
-            MaxAutomaticRedirections = 10,
+            AllowAutoRedirect = false,
             PooledConnectionLifetime = TimeSpan.FromMinutes(5),
             ConnectTimeout = TimeSpan.FromSeconds(12),
         };
@@ -31,15 +32,51 @@ public static class Http
             throw new UserFacingException("O endereço informado não é válido. Ele deve começar com http:// ou https://.");
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-        request.Headers.TryAddWithoutValidation("User-Agent",
-            string.IsNullOrWhiteSpace(userAgent) ? DefaultUserAgent : userAgent);
-        request.Headers.TryAddWithoutValidation("Accept", "*/*");
+        // Segue os redirecionamentos manualmente, inclusive de https para http,
+        // como fazem os aplicativos IPTV (o .NET recusa essa troca sozinho).
+        for (var hop = 0; ; hop++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            request.Headers.TryAddWithoutValidation("User-Agent",
+                string.IsNullOrWhiteSpace(userAgent) ? DefaultUserAgent : userAgent);
+            request.Headers.TryAddWithoutValidation("Accept", "*/*");
 
-        var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct)
-            .ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        return response;
+            HttpResponseMessage response;
+            try
+            {
+                response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct)
+                    .ConfigureAwait(false);
+            }
+            catch (HttpRequestException ex) when (hop > 0 && ex.HttpRequestError == HttpRequestError.NameResolutionError)
+            {
+                Log.Error($"O endereço de redirecionamento {uri.Host} não foi encontrado", ex);
+                throw new UserFacingException(
+                    $"O servidor encaminhou a conexão para {uri.Host}, mas esse endereço não foi encontrado na internet. " +
+                    "Provavelmente o endereço do seu provedor mudou: peça a ele o endereço atualizado do servidor.", ex);
+            }
+
+            var code = (int)response.StatusCode;
+            if (code is >= 300 and < 400 && response.Headers.Location is { } location)
+            {
+                response.Dispose();
+                if (hop >= MaxRedirects)
+                    throw new UserFacingException("O servidor redirecionou vezes demais. Tente novamente mais tarde.");
+                var next = location.IsAbsoluteUri ? location : new Uri(uri, location);
+                if (next.Scheme != Uri.UriSchemeHttp && next.Scheme != Uri.UriSchemeHttps)
+                    throw new UserFacingException("O servidor redirecionou para um endereço não suportado.");
+                Log.Info($"Redirecionado ({code}) de {uri.GetLeftPart(UriPartial.Path)} para {next}");
+                uri = next;
+                continue;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                Log.Info($"Resposta {code} de {uri.GetLeftPart(UriPartial.Path)}");
+                response.Dispose();
+                throw new HttpRequestException($"Resposta {code}", null, response.StatusCode);
+            }
+            return response;
+        }
     }
 
     /// <summary>Abre um endereço http(s) ou um arquivo local como fluxo de leitura.</summary>
