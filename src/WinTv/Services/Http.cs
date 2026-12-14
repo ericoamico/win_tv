@@ -5,8 +5,12 @@ namespace WinTv.Services;
 
 public static class Http
 {
-    /// <summary>Identificação padrão dos aplicativos IPTV para Android, aceita pela maioria dos servidores.</summary>
-    public const string DefaultUserAgent = "okhttp/4.12.0";
+    /// <summary>
+    /// Identificação própria no formato "Aplicativo/versão". Muitos painéis IPTV bloqueiam identificações
+    /// genéricas (navegadores, okhttp, VLC) e aceitam a de aplicativos próprios.
+    /// </summary>
+    public static readonly string DefaultUserAgent =
+        "WinTv/" + (typeof(Http).Assembly.GetName().Version?.ToString(3) ?? "1.0.0");
 
     private const int MaxRedirects = 10;
 

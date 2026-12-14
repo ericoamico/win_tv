@@ -36,6 +36,7 @@ public static class PlaylistLoader
     private static readonly string[] FallbackUserAgents =
     {
         Http.DefaultUserAgent,
+        "okhttp/4.12.0",
         "IPTVSmartersPlayer",
         "VLC/3.0.21 LibVLC/3.0.21",
     };
