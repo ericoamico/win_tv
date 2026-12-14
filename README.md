@@ -96,7 +96,7 @@ Na mesma pasta fica o arquivo `registro.txt`, com detalhes técnicos de falhas d
 
 ## Problemas comuns
 
-- **"Usuário ou senha incorretos":** confira os dados com o seu provedor. Lembre-se de que maiúsculas e minúsculas fazem diferença.
+- **"Usuário ou senha incorretos" ou "O servidor recusou o acesso":** confira os dados com o seu provedor. Lembre-se de que maiúsculas e minúsculas fazem diferença e não confunda a senha com outros dados da mensagem, como o "código" usado por alguns aplicativos.
 - **"A assinatura expirou":** entre em contato com o seu provedor.
 - **O canal não abre:** o canal pode estar fora do ar. Tente outro canal ou atualize a lista (F5).
 - **O guia não aparece:** nem toda lista oferece guia de programação. Você pode indicar o endereço de um guia XMLTV na janela Configurar lista.

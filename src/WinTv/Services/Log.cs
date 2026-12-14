@@ -1,4 +1,3 @@
-using System.Net.Sockets;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -40,32 +39,10 @@ public static class Log
         {
             sb.Append("  ").Append(e.GetType().FullName).Append(": ").Append(e.Message);
             if (e is HttpRequestException h)
-                sb.Append($" [HttpRequestError={h.HttpRequestError}, StatusCode={(int?)h.StatusCode}]");
-            if (e is SocketException s)
-                sb.Append($" [SocketError={s.SocketErrorCode}, código={s.ErrorCode}]");
+                sb.Append($" [{h.HttpRequestError}, {(int?)h.StatusCode}]");
             sb.AppendLine();
         }
         return sb.ToString();
-    }
-
-    /// <summary>Registra como o Windows resolve um endereço, para diagnosticar falhas de DNS.</summary>
-    public static async Task DiagnoseHostAsync(string url)
-    {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
-            return;
-        try
-        {
-            var addresses = await System.Net.Dns.GetHostAddressesAsync(uri.Host).ConfigureAwait(false);
-            Info($"DNS do Windows para {uri.Host}: {string.Join(", ", addresses.Select(a => a.ToString()))}");
-        }
-        catch (Exception ex)
-        {
-            Error($"DNS do Windows não resolveu {uri.Host}", ex);
-        }
-        var proxy = System.Net.WebRequest.DefaultWebProxy;
-        var via = proxy is null || proxy.IsBypassed(uri) ? null : proxy.GetProxy(uri);
-        Info($"Proxy do sistema para {uri.Scheme}://{uri.Host}: " +
-             (via is null || via == uri ? "nenhum" : via.GetLeftPart(UriPartial.Authority)));
     }
 
     private static void Write(string level, string message)

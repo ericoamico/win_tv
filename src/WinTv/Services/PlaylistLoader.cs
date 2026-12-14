@@ -32,103 +32,74 @@ public static class PlaylistLoader
     /// Conecta ao servidor tentando, se preciso, a porta 8080 e o outro protocolo (http/https).
     /// Se a API do servidor não responder, tenta a lista M3U completa do mesmo servidor.
     /// </summary>
-    /// <summary>Identificações de aplicativos IPTV comuns, tentadas quando o servidor recusa a padrão.</summary>
-    private static readonly string[] FallbackUserAgents =
-    {
-        Http.DefaultUserAgent,
-        "okhttp/4.12.0",
-        "IPTVSmartersPlayer",
-        "VLC/3.0.21 LibVLC/3.0.21",
-    };
-
     private static async Task<Playlist> LoadServerAsync(SourceSettings source, CancellationToken ct)
     {
         var password = SettingsService.Unprotect(source.ProtectedPassword);
-        var userAgents = string.IsNullOrWhiteSpace(source.UserAgent) ? FallbackUserAgents : new[] { source.UserAgent };
         Exception? firstError = null;
-        var refused = false;
 
         foreach (var server in ServerCandidates(source.ServerUrl))
         {
-            foreach (var ua in userAgents)
+            ct.ThrowIfCancellationRequested();
+            var client = new XtreamClient(server, source.Username, password, source.UserAgent);
+            var refused = false;
+            try
             {
-                ct.ThrowIfCancellationRequested();
-                var client = new XtreamClient(server, source.Username, password, ua);
-                var resolvedUa = ua == Http.DefaultUserAgent ? null : ua;
-                var tryOtherAgents = false;
-
-                try
-                {
-                    Log.Info($"Conectando ao servidor {server} como \"{ua}\"");
-                    var p = await client.LoadAsync(source.IncludeMovies, source.IncludeSeries, ct).ConfigureAwait(false);
-                    Log.Info($"Servidor {server} respondeu com {p.Channels.Count} itens");
-                    return new Playlist { Channels = p.Channels, EpgUrl = p.EpgUrl, ResolvedServer = client.Server, ResolvedUserAgent = resolvedUa };
-                }
-                catch (AccountException)
-                {
-                    throw;
-                }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    Log.Error($"Falha ao conectar em {server}", ex);
-                    if (ex is HttpRequestException { HttpRequestError: HttpRequestError.NameResolutionError })
-                    {
-                        await Log.DiagnoseHostAsync(server).ConfigureAwait(false);
-                        throw NotFound(source, ex);
-                    }
-                    if (IsRefusal(ex))
-                    {
-                        refused = true;
-                        tryOtherAgents = true;
-                    }
-                    else
-                    {
-                        firstError ??= ex;
-                    }
-                    // Nada respondeu neste endereço e porta: passa para a próxima variação.
-                    if (IsUnreachable(ex))
-                        break;
-                }
-
-                try
-                {
-                    await using var stream = await Http.OpenAsync(client.M3uUrl, ua, ct).ConfigureAwait(false);
-                    var m3u = await M3uParser.ParseAsync(stream, ct).ConfigureAwait(false);
-                    if (m3u.Channels.Count > 0)
-                    {
-                        return new Playlist
-                        {
-                            Channels = m3u.Channels,
-                            EpgUrl = m3u.EpgUrl ?? client.EpgUrl,
-                            ResolvedServer = client.Server,
-                            ResolvedUserAgent = resolvedUa,
-                        };
-                    }
-                }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    Log.Error($"Falha ao baixar a lista M3U de {server}", ex);
-                }
-
-                if (!tryOtherAgents)
-                    break;
+                var p = await client.LoadAsync(source.IncludeMovies, source.IncludeSeries, ct).ConfigureAwait(false);
+                return new Playlist { Channels = p.Channels, EpgUrl = p.EpgUrl, ResolvedServer = client.Server };
             }
-        }
+            catch (AccountException)
+            {
+                throw;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Falha ao conectar em {server}", ex);
+                if (ex is HttpRequestException { HttpRequestError: HttpRequestError.NameResolutionError })
+                    throw NotFound(source, ex);
+                firstError ??= ex;
+                // Nada respondeu neste endereço e porta: tenta a próxima variação.
+                if (IsUnreachable(ex))
+                    continue;
+                refused = IsRefusal(ex);
+            }
 
-        if (refused &&
-            Uri.TryCreate(XtreamCredentials.NormalizeServer(source.ServerUrl), UriKind.Absolute, out var host))
-        {
-            throw new UserFacingException(
-                $"O servidor {host.Host} respondeu, mas não oferece acesso por usuário e senha nesse endereço. " +
-                "Peça ao seu provedor o endereço do servidor para aplicativos IPTV (Xtream ou IPTV Smarters) ou o link M3U completo.");
+            // O servidor respondeu, mas a API não funcionou: tenta a lista M3U completa do mesmo servidor.
+            try
+            {
+                await using var stream = await Http.OpenAsync(client.M3uUrl, source.UserAgent, ct).ConfigureAwait(false);
+                var m3u = await M3uParser.ParseAsync(stream, ct).ConfigureAwait(false);
+                if (m3u.Channels.Count > 0)
+                {
+                    return new Playlist
+                    {
+                        Channels = m3u.Channels,
+                        EpgUrl = m3u.EpgUrl ?? client.EpgUrl,
+                        ResolvedServer = client.Server,
+                    };
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Falha ao baixar a lista M3U de {server}", ex);
+            }
+
+            // O servidor existe e recusou: outras portas ou protocolos não vão mudar isso.
+            if (refused)
+            {
+                throw new UserFacingException(
+                    "O servidor recusou o acesso. Confira o usuário e a senha: alguns servidores respondem assim " +
+                    "quando um deles está errado. Se estiverem certos, peça ao seu provedor o endereço do servidor " +
+                    "para aplicativos IPTV ou o link M3U completo.", firstError);
+            }
+            break;
         }
 
         throw firstError ?? new UserFacingException("Não foi possível conectar ao servidor.");

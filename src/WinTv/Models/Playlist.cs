@@ -9,7 +9,4 @@ public sealed class Playlist
 
     /// <summary>Endereço do servidor que respondeu (pode ter porta ou protocolo diferentes do digitado).</summary>
     public string? ResolvedServer { get; init; }
-
-    /// <summary>Identificação de aplicativo que o servidor aceitou, quando diferente da padrão.</summary>
-    public string? ResolvedUserAgent { get; init; }
 }
