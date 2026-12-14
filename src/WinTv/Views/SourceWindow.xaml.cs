@@ -241,6 +241,8 @@ public partial class SourceWindow : Window
                 ServerBox.Text = resolved;
                 where = $" O servidor respondeu em {resolved}, e o endereço foi corrigido.";
             }
+            if (playlist.ResolvedUserAgent is { } ua && UserAgentBox.Text.Trim().Length == 0)
+                UserAgentBox.Text = ua;
             ShowResult((count == 0
                 ? "Conexão bem-sucedida, mas a lista está vazia."
                 : $"Conexão bem-sucedida: {count:N0} itens encontrados.") + where);

@@ -439,6 +439,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 Settings.Source.ServerUrl = resolved;
                 SettingsService.Save(Settings);
             }
+            if (playlist.ResolvedUserAgent is { } ua && Settings.Source.Kind == SourceKind.Server &&
+                string.IsNullOrWhiteSpace(Settings.Source.UserAgent))
+            {
+                Settings.Source.UserAgent = ua;
+                SettingsService.Save(Settings);
+            }
 
             ApplyPlaylist(playlist, roots, restoreLastSession);
             _lastPlaylistUpdate = DateTime.Now;

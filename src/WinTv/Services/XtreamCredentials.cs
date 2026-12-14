@@ -165,6 +165,11 @@ public sealed record XtreamCredentials(string Server, string Username, string Pa
     public static string NormalizeServer(string server)
     {
         server = Clean(server).TrimEnd('/');
+        // Endereço colado duas vezes no mesmo campo (ex.: "http://a.comhttp://a.com"): fica com o último.
+        var last = Math.Max(server.LastIndexOf("http://", StringComparison.OrdinalIgnoreCase),
+                            server.LastIndexOf("https://", StringComparison.OrdinalIgnoreCase));
+        if (last > 0)
+            server = server[last..].TrimEnd('/');
         if (server.Length > 0 && !server.Contains("://"))
             server = "http://" + server;
         return server;
