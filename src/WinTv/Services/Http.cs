@@ -75,12 +75,43 @@ public static class Http
 
             if (!response.IsSuccessStatusCode)
             {
-                Log.Info($"Resposta {code} de {uri.GetLeftPart(UriPartial.Path)}");
+                Log.Info($"Resposta {code} de {uri.GetLeftPart(UriPartial.Path)}{await DescribeAsync(response, ct).ConfigureAwait(false)}");
                 response.Dispose();
                 throw new HttpRequestException($"Resposta {code}", null, response.StatusCode);
             }
             return response;
         }
+    }
+
+    /// <summary>Cabeçalhos úteis e o começo do conteúdo de uma resposta de erro, para o registro.</summary>
+    private static async Task<string> DescribeAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var name in new[] { "Server", "CF-RAY", "CF-Cache-Status", "X-Powered-By", "Content-Type", "Content-Length" })
+        {
+            if (response.Headers.TryGetValues(name, out var v) || response.Content.Headers.TryGetValues(name, out v))
+                sb.Append($"\n    {name}: {string.Join(", ", v)}");
+        }
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(TimeSpan.FromSeconds(5));
+            await using var stream = await response.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
+            var buffer = new byte[600];
+            var read = 0;
+            int n;
+            while (read < buffer.Length && (n = await stream.ReadAsync(buffer.AsMemory(read), cts.Token).ConfigureAwait(false)) > 0)
+                read += n;
+            var text = System.Text.Encoding.UTF8.GetString(buffer, 0, read);
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ").Trim();
+            if (text.Length > 0)
+                sb.Append($"\n    Conteúdo: {text}");
+        }
+        catch
+        {
+            // O conteúdo é só informativo.
+        }
+        return sb.ToString();
     }
 
     /// <summary>Abre um endereço http(s) ou um arquivo local como fluxo de leitura.</summary>
